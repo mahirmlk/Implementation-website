@@ -20,7 +20,7 @@ args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
 archive, output = args.archive.resolve(), args.output.resolve()
 
 def key_pose(rig, frame):
-    bpy.context.scene.frame_set(frame)
+    # Do not call frame_set here: the existing action would reset the authored pose.
     for bone in rig.pose.bones:
         bone.keyframe_insert(data_path="location", frame=frame, group=bone.name)
         bone.keyframe_insert(data_path="rotation_quaternion", frame=frame, group=bone.name)
