@@ -7,5 +7,6 @@ export const CHARACTER_ASSET = {
   enabled: false,
   url: "/models/gojo-cinematic.glb",
   clip: "DomainExpansion",
-  credit: "", // Required attribution, displayed when enabled.
+  credit: "", // Required attribution, including license; displayed when enabled.
+  source: "", // Required public attribution URL.
 };

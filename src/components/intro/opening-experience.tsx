@@ -38,11 +38,13 @@ function Intro({ onSkip }: { onSkip: () => void }) {
   const progress = useSpring(scrollYProgress, { stiffness: 110, damping: 28, mass: 0.42, restDelta: 0.0005 });
   const [stage, setStage] = useState(() => stageAt(0));
   const [quality, setQuality] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
   const [audioOn, setAudioOn] = useState(false);
   const sound = useRef<Sound | null>(null);
   const soundRequested = useRef(false);
+  const soundGeneration = useRef(0);
 
   const onReady = useCallback(() => setModelReady(true), []);
   const onError = useCallback(() => setModelFailed(true), []);
@@ -53,7 +55,21 @@ function Intro({ onSkip }: { onSkip: () => void }) {
     media.addEventListener("change", sync);
     return () => { cancelAnimationFrame(frame); media.removeEventListener("change", sync); };
   }, []);
-  const renderModel = CHARACTER_ASSET.enabled && quality && !modelFailed;
+  useEffect(() => {
+    const element = section.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+      if (!entry.isIntersecting) {
+        soundGeneration.current++;
+        soundRequested.current = false;
+        stopSound(sound.current); sound.current = null; setAudioOn(false);
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const renderModel = CHARACTER_ASSET.enabled && quality && !modelFailed && visible;
   useEffect(() => {
     if (!renderModel || modelReady) return;
     const timeout = window.setTimeout(onError, 10000);
@@ -67,7 +83,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [onSkip]);
-  useEffect(() => () => { soundRequested.current = false; stopSound(sound.current); sound.current = null; }, []);
+  useEffect(() => () => { soundGeneration.current++; soundRequested.current = false; stopSound(sound.current); sound.current = null; }, []);
   useMotionValueEvent(scrollYProgress, "change", value => {
     if (value >= 0.98) remember();
   });
@@ -81,9 +97,10 @@ function Intro({ onSkip }: { onSkip: () => void }) {
   });
   const toggleSound = async () => {
     if (soundRequested.current) {
-      soundRequested.current = false; stopSound(sound.current); sound.current = null; setAudioOn(false); return;
+      soundGeneration.current++; soundRequested.current = false; stopSound(sound.current); sound.current = null; setAudioOn(false); return;
     }
     soundRequested.current = true;
+    const generation = ++soundGeneration.current;
     let context: AudioContext | undefined;
     try {
       context = new AudioContext();
@@ -93,13 +110,13 @@ function Intro({ onSkip }: { onSkip: () => void }) {
       gain.gain.value = 0.012;
       tone.connect(filter); filter.connect(gain); gain.connect(context.destination);
       await context.resume();
-      if (!soundRequested.current) { await context.close(); return; }
+      if (!soundRequested.current || generation !== soundGeneration.current) { await context.close(); return; }
       tone.start();
       sound.current = { context, tone, gain };
       setAudioOn(true);
     } catch {
       if (context && context.state !== "closed") void context.close().catch(() => {});
-      soundRequested.current = false; setAudioOn(false);
+      if (generation === soundGeneration.current) { soundRequested.current = false; setAudioOn(false); }
     }
   };
 
@@ -115,7 +132,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
   const sceneOpacity = useTransform(progress, [0, 0.13, 0.25, 0.81, 0.97], [0, 0.2, 1, 1, 0]);
   const sigilY = useTransform(progress, [0, 0.10, 0.37, 0.83, 1], ["110%", "110%", "0%", "-5%", "-20%"]);
   const sigilScale = useTransform(progress, [0.35, 0.68, 0.96], [1, 1.35, 2.6]);
-  const handoff = useTransform(progress, [0.90, 1], [0, 1]);
+  const handoff = useTransform(progress, [0.91, 1], [0, 0.72]);
 
   return (
     <section ref={section} className={styles.track} aria-label="Beyond Infinity opening experience">
@@ -150,7 +167,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
           <div className={styles.brand}>MAHIR MALIK<span>RESEARCH / IMPLEMENTATIONS</span></div>
           <div className={styles.controls}>
             <button type="button" className={styles.sound} onClick={toggleSound} aria-pressed={audioOn}>{audioOn ? "Sound on" : "Sound off"}</button>
-            <button type="button" className={styles.skip} onClick={onSkip}>Skip intro <ArrowRight size={15} aria-hidden="true" /></button>
+            <button type="button" className={styles.skip} id="intro-skip" onClick={onSkip}>Skip intro <ArrowRight size={15} aria-hidden="true" /></button>
           </div>
         </header>
         <motion.div className={styles.arrival} style={{ opacity: arrival }} aria-hidden="true">
@@ -168,7 +185,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
         <motion.div className={styles.handoff} style={{ opacity: handoff }} aria-hidden="true" />
         <footer className={styles.footer}>
           <span aria-live="off">{stage.number} / {stage.name}<span className={styles.stageLabel}>{stage.label}</span></span>
-          {renderModel && modelReady && CHARACTER_ASSET.credit && <span className={styles.credit}>{CHARACTER_ASSET.credit}</span>}
+          {renderModel && modelReady && CHARACTER_ASSET.credit && <a className={styles.credit} href={CHARACTER_ASSET.source} target="_blank" rel="noreferrer">{CHARACTER_ASSET.credit}</a>}
           <span className={styles.footerMark}>INFINITY / RESEARCH</span>
         </footer>
         <div className={styles.progress} aria-hidden="true"><motion.div style={{ scaleX: progress }} /></div>
@@ -205,7 +222,10 @@ export default function OpeningExperience({ children }: { children: ReactNode })
   const replay = () => {
     setShow(true);
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    frame.current = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.getElementById("intro-skip")?.focus({ preventScroll: true });
+    });
   };
   return <>
     {show && !reduced && <Intro onSkip={skip} />}

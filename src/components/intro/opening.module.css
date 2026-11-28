@@ -30,10 +30,10 @@
 .domain p { font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: clamp(46px, 6.5vw, 94px); line-height: .9; letter-spacing: -.05em; margin: 16px 0 20px; }
 .domain span[lang="ja"] { font-size: clamp(13px, 2vw, 24px); letter-spacing: .18em; color: #d4e5ff; }
 .final { inset: 31% 8% auto; text-align: center; }
-.handoff { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #fff 0 34%, #0a0a0a 34%); z-index: 4; }
+.handoff { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, #050507 82%); z-index: 4; }
 .footer { position: absolute; z-index: 6; inset: auto clamp(18px, 3.2vw, 48px) 26px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; font-size: 10px; letter-spacing: .12em; color: #c5cbd7; mix-blend-mode: difference; }
 .stageLabel { display: block; margin-top: 4px; letter-spacing: 0; color: #b0b5bf; }
-.credit { font-size: 9px; max-width: 40%; text-align: center; }
+.credit { font-size: 9px; max-width: 40%; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
 .footerMark { font-size: 9px; letter-spacing: .19em; text-align: right; }
 .progress { position: absolute; z-index: 7; inset: auto 0 0; height: 2px; background: #ffffff22; }
 .progress div { height: 100%; background: #a9c8ff; transform-origin: left; }
@@ -52,7 +52,6 @@
   .domain { bottom: 17%; right: 7%; }
   .domain p { font-size: clamp(43px, 12vw, 70px); }
   .halo { width: 76vmin; height: 76vmin; margin: -38vmin 0 0 -38vmin; }
-  .handoff { background: #fff; }
   .footerMark { display: none; }
   .footer { bottom: 20px; }
 }
