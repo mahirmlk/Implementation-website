@@ -9,6 +9,7 @@ import { stageAt, smooth } from "./timeline";
 import VoidField from "./void-field";
 import styles from "./opening.module.css";
 
+const VoidShader = dynamic(() => import("./void-shader"), { ssr: false });
 const GojoScene = dynamic(() => import("./gojo-scene"), { ssr: false });
 const SEEN_KEY = "cinematic-opening-v2";
 
@@ -41,6 +42,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
   const [visible, setVisible] = useState(true);
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   const [audioOn, setAudioOn] = useState(false);
   const sound = useRef<Sound | null>(null);
   const soundRequested = useRef(false);
@@ -70,6 +72,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
     return () => observer.disconnect();
   }, []);
   const renderModel = CHARACTER_ASSET.enabled && quality && !modelFailed && visible;
+  const renderPoster = CHARACTER_ASSET.enabled && Boolean(CHARACTER_ASSET.poster) && !posterFailed && (!renderModel || !modelReady);
   useEffect(() => {
     if (!renderModel || modelReady) return;
     const timeout = window.setTimeout(onError, 10000);
@@ -132,6 +135,8 @@ function Intro({ onSkip }: { onSkip: () => void }) {
   const sceneOpacity = useTransform(progress, [0, 0.13, 0.25, 0.81, 0.97], [0, 0.2, 1, 1, 0]);
   const sigilY = useTransform(progress, [0, 0.10, 0.37, 0.83, 1], ["110%", "110%", "0%", "-5%", "-20%"]);
   const sigilScale = useTransform(progress, [0.35, 0.68, 0.96], [1, 1.35, 2.6]);
+  const posterScale = useTransform(progress, [0.28, 0.69, 0.96], [1, 1.22, 1.35]);
+  const posterY = useTransform(progress, [0, 0.10, 0.37, 0.83, 1], ["100%", "100%", "0%", "-3%", "-14%"]);
   const handoff = useTransform(progress, [0.91, 1], [0, 0.72]);
 
   return (
@@ -144,13 +149,21 @@ function Intro({ onSkip }: { onSkip: () => void }) {
         }}
         onPointerLeave={() => { pointer.current = { x: 0, y: 0 }; }}>
         <motion.div className={styles.atmosphere} style={{ opacity: blue }} aria-hidden="true" />
+        {quality && visible && <div className={styles.shader}><VoidShader progress={progress} /></div>}
         <div className={styles.grain} aria-hidden="true" />
         <div className={styles.field}><VoidField progress={progress} /></div>
         <motion.div className={styles.halo} style={{ scale: haloScale, opacity: haloOpacity }} aria-hidden="true">
           <div /><div /><div />
         </motion.div>
         <motion.div className={styles.scene} style={{ opacity: sceneOpacity }} aria-hidden="true">
-          {(!renderModel || !modelReady) && (
+          {renderPoster && (
+            <motion.div className={styles.poster} style={{ y: posterY, scale: posterScale }}>
+              {/* Local artist-provided WebP, no external request or decorative placeholder. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={CHARACTER_ASSET.poster} alt="" onError={() => setPosterFailed(true)} />
+            </motion.div>
+          )}
+          {(!renderModel || !modelReady) && !renderPoster && (
             <motion.div className={styles.sigil} style={{ y: sigilY, scale: sigilScale }}>
               <svg viewBox="0 0 400 400" fill="none">
                 <circle cx="200" cy="200" r="142" stroke="currentColor" strokeOpacity=".16" />
@@ -185,7 +198,7 @@ function Intro({ onSkip }: { onSkip: () => void }) {
         <motion.div className={styles.handoff} style={{ opacity: handoff }} aria-hidden="true" />
         <footer className={styles.footer}>
           <span aria-live="off">{stage.number} / {stage.name}<span className={styles.stageLabel}>{stage.label}</span></span>
-          {renderModel && modelReady && CHARACTER_ASSET.credit && <a className={styles.credit} href={CHARACTER_ASSET.source} target="_blank" rel="noreferrer">{CHARACTER_ASSET.credit}</a>}
+          {((renderModel && modelReady) || renderPoster) && CHARACTER_ASSET.credit && <a className={styles.credit} href={CHARACTER_ASSET.source} target="_blank" rel="noreferrer">{CHARACTER_ASSET.credit}</a>}
           <span className={styles.footerMark}>INFINITY / RESEARCH</span>
         </footer>
         <div className={styles.progress} aria-hidden="true"><motion.div style={{ scaleX: progress }} /></div>

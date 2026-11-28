@@ -19,7 +19,28 @@ type SceneProps = {
 function Character({ progress, pointer, onReady, onError }: SceneProps) {
   const gltf = useLoader(GLTFLoader, CHARACTER_ASSET.url);
   const { camera, gl } = useThree();
-  const rig = useMemo(() => clone(gltf.scene), [gltf.scene]);
+  const rig = useMemo(() => {
+    const copy = clone(gltf.scene);
+    copy.traverse(node => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(m => m.clone()) : mesh.material.clone();
+    });
+    return copy;
+  }, [gltf.scene]);
+  const eyes = useMemo(() => {
+    const materials = new Set<THREE.MeshStandardMaterial>();
+    rig.traverse(node => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of list) {
+        const standard = material as THREE.MeshStandardMaterial;
+        if (standard.isMeshStandardMaterial && CHARACTER_ASSET.eyeMaterials.includes(standard.name)) materials.add(standard);
+      }
+    });
+    return [...materials].map(material => ({ material, base: material.emissive.clone(), intensity: material.emissiveIntensity }));
+  }, [rig]);
   const root = useRef<THREE.Group>(null);
   const mixer = useMemo(() => new THREE.AnimationMixer(rig), [rig]);
   const clip = gltf.animations.find(item => item.name === CHARACTER_ASSET.clip);
@@ -36,6 +57,7 @@ function Character({ progress, pointer, onReady, onError }: SceneProps) {
   }, [rig, clip]);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
   const gaze = useMemo(() => new THREE.Vector3(), []);
+  const targetEye = useMemo(() => new THREE.Color("#78b5ff"), []);
 
   useEffect(() => {
     if (!clip) return;
@@ -66,6 +88,11 @@ function Character({ progress, pointer, onReady, onError }: SceneProps) {
       actionRef.current.enabled = true;
       actionRef.current.paused = false;
       mixer.setTime(p.gesture * clip.duration * 0.99999);
+    }
+    const eyePower = Math.max(0, p.closeup * (1 - p.exit));
+    for (const { material, base, intensity } of eyes) {
+      material.emissive.copy(base).lerp(targetEye, eyePower * 0.8);
+      material.emissiveIntensity = intensity + eyePower * 1.7;
     }
     camera.position.set(
       pointer.current.x * 0.12 + p.domain * 0.12,

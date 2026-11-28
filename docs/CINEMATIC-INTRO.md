@@ -32,6 +32,20 @@ Acceptance checks:
 5. Simulate a missing or invalid GLB, WebGL disabled, and slow loading: abstract fallback remains navigable; no blocked portfolio.
 6. After adding the final asset: verify full reveal, camera close-up, exact crossed-finger pose, reverse playback, color/lighting, no visible puppet-like joints or deformation artifacts, and stable rendering. Measure performance on real devices before release.
 
+## Importing the final asset
+
+Use the official download on the candidate page. The creator lists Blender, FBX, OBJ and MTL source files and explains how to reset the rig to a T-pose. Downloads require an authenticated account: https://sketchfab.com/developers/download-api/downloading-models. This project has not downloaded that model, verified its finger skeleton or obtained distribution permission.
+
+After authoring the baked animation and confirming rights, run:
+
+```bash
+npm run model:import -- ./gojo-cinematic.glb --credit "Artist / license" --source https://example.com/asset --rights-confirmed --poster ./gojo-poster.webp --eyes Iris_L,Iris_R
+```
+
+Replace the example URL, credit and eye names with actual asset metadata. Omit optional poster and eye names if not supplied. Import validates GLB framing, embedded buffers/images, skinned primitives, at least 15 joints, animated joint rotations, positive clip duration, supported compression, and size. This does not verify pose quality or licensing. Once reviewed, rerun with `--enable`. Do not commit a model without permission to redistribute its bytes in this repository.
+
+The optional local poster is a lightweight mobile/error fallback and does not animate individual fingers. The new procedural WebGL background uses a scroll-driven radial lensing approximation, rays and glow with CSS/Canvas fallback. Optional eye materials use named, isolated material instances to avoid changing unrelated clothing or skin. This is not physically accurate refraction or full depth-of-field post-processing.
+
 ## Scope and pending work
 
-This branch delivers the cinematic framework and removes the previous procedural art. It deliberately does not claim the final character is complete. Asset acquisition, custom Blender rig/clip validation, eye-specific shading, true 3D refraction/bloom/depth-of-field, and a character-based mobile poster remain dependent on a reviewed asset and browser validation. The existing Next.js static-export and Framer Motion stack is retained; there is no new backend or dependency installation. The project already includes R3F/Three/GSAP; GSAP is not needed for this timeline and is left installed to avoid unnecessary dependency/lockfile changes.
+This branch delivers the cinematic framework and removes the previous procedural art. It deliberately does not claim the final character is complete. Asset acquisition, custom Blender rig/clip validation, actual eye-material selection, true 3D refraction/bloom/depth-of-field, and the final mobile poster remain dependent on a reviewed asset and browser validation. Shader and poster integration and an asset-import CLI have been added; no model or poster bytes were available. The existing Next.js static-export and Framer Motion stack is retained; there is no new backend or dependency installation. The project already includes R3F/Three/GSAP; GSAP is not needed for this timeline and is left installed to avoid unnecessary dependency/lockfile changes.
