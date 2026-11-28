@@ -1,68 +1,129 @@
 "use client";
 
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
 import * as THREE from "three";
-import gsap from "gsap";
+import type { MotionValue } from "framer-motion";
+import { characterPose } from "./timeline";
+import { CHARACTER_ASSET } from "./character-asset";
 
-function Character({ onReady, onComplete }: { onReady: () => void; onComplete: () => void }) {
-  const { scene } = useLoader(GLTFLoader, "/models/gojo.glb");
+type SceneProps = {
+  progress: MotionValue<number>;
+  pointer: { current: { x: number; y: number } };
+  onReady: () => void;
+  onError: () => void;
+};
+
+function Character({ progress, pointer, onReady, onError }: SceneProps) {
+  const gltf = useLoader(GLTFLoader, CHARACTER_ASSET.url);
   const { camera, gl } = useThree();
-  const halo = useRef<THREE.Mesh>(null);
-  useEffect(() => {
-    const shoulder = scene.getObjectByName("Right_shoulder")!;
-    const elbow = scene.getObjectByName("Right_elbow")!;
-    const wrist = scene.getObjectByName("Right_wrist")!;
-    const head = scene.getObjectByName("Head")!;
-    scene.rotation.set(0, -0.38, 0);
-    scene.position.set(0, -0.18, 0);
-    shoulder.rotation.set(0, 0, -0.12);
-    elbow.rotation.set(0, 0, 0);
-    wrist.rotation.set(0, 0, 0);
-    head.rotation.set(0, 0, -0.055);
-    camera.position.set(0, 1, 6.6);
-    camera.lookAt(0, 0.55, 0);
-    onReady();
-    const timeline = gsap.timeline({ defaults: { ease: "power2.inOut" }, onComplete });
-    timeline.to(scene.rotation, { y: 0.08, duration: 3.2 }, 0)
-      .to(scene.position, { y: 0, duration: 1.8 }, 0)
-      .to(camera.position, { z: 5.2, duration: 5.8, onUpdate: () => camera.lookAt(0, 0.65, 0) }, 0)
-      .to(shoulder.rotation, { x: -0.25, z: -0.95, duration: 1.6 }, 1.05)
-      .to(elbow.rotation, { x: -0.35, z: -2.2, duration: 1.7 }, 1.2)
-      .to(wrist.rotation, { y: 0.3, z: -0.12, duration: 1.2 }, 1.7)
-      .to(head.rotation, { z: 0.035, y: -0.08, duration: 1.4 }, 2.4)
-      .to(scene.rotation, { y: -0.06, duration: 2.6 }, 3.2);
-    if (halo.current) {
-      timeline.fromTo(halo.current.scale, { x: 0.5, y: 0.5, z: 0.5 }, { x: 3.5, y: 3.5, z: 3.5, duration: 2.4 }, 3.1);
-      timeline.fromTo(halo.current.material, { opacity: 0 }, { opacity: 0.32, duration: 0.8 }, 3.1)
-        .to(halo.current.material, { opacity: 0, duration: 1.5 }, 4);
+  const rig = useMemo(() => {
+    const copy = clone(gltf.scene);
+    copy.traverse(node => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.frustumCulled = false;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(m => m.clone()) : mesh.material.clone();
+    });
+    return copy;
+  }, [gltf.scene]);
+  const eyes = useMemo(() => {
+    const materials = new Set<THREE.MeshStandardMaterial>();
+    rig.traverse(node => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of list) {
+        const standard = material as THREE.MeshStandardMaterial;
+        if (standard.isMeshStandardMaterial && CHARACTER_ASSET.eyeMaterials.includes(standard.name)) materials.add(standard);
+      }
+    });
+    return [...materials].map(material => ({ material, base: material.emissive.clone(), intensity: material.emissiveIntensity }));
+  }, [rig]);
+  const root = useRef<THREE.Group>(null);
+  const mixer = useMemo(() => new THREE.AnimationMixer(rig), [rig]);
+  const clip = gltf.animations.find(item => item.name === CHARACTER_ASSET.clip);
+  const bounds = useMemo(() => {
+    let hasSkin = false;
+    rig.traverse(node => { if ((node as THREE.SkinnedMesh).isSkinnedMesh) hasSkin = true; });
+    const box = new THREE.Box3().setFromObject(rig);
+    const size = box.getSize(new THREE.Vector3());
+    if (!hasSkin || !Number.isFinite(size.y) || size.y <= 0 || !clip || clip.duration <= 0) {
+      throw new Error("Character asset must have a skinned mesh and the DomainExpansion animation.");
     }
-    timeline.to({}, { duration: 0.8 }, 5.8);
-    const lost = (event: Event) => { event.preventDefault(); onComplete(); };
+    const center = box.getCenter(new THREE.Vector3());
+    return { scale: 2 / size.y, center, floor: box.min.y };
+  }, [rig, clip]);
+  const actionRef = useRef<THREE.AnimationAction | null>(null);
+  const gaze = useMemo(() => new THREE.Vector3(), []);
+  const targetEye = useMemo(() => new THREE.Color("#78b5ff"), []);
+
+  useEffect(() => {
+    if (!clip) return;
+    const action = mixer.clipAction(clip);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    actionRef.current = action;
+    onReady();
+    const lost = (event: Event) => { event.preventDefault(); onError(); };
     gl.domElement.addEventListener("webglcontextlost", lost);
-    return () => { timeline.kill(); gl.domElement.removeEventListener("webglcontextlost", lost); };
-  }, [scene, camera, gl, onReady, onComplete]);
-  useFrame(({ clock }) => {
-    // Breathing remains separate from the authored pose and camera timeline.
-    const jacket = scene.getObjectByName("Jacket");
-    if (jacket) jacket.scale.z = 0.3 + Math.sin(clock.elapsedTime * 1.9) * 0.003;
+    return () => {
+      gl.domElement.removeEventListener("webglcontextlost", lost);
+      actionRef.current = null;
+      mixer.stopAllAction();
+      mixer.uncacheRoot(rig);
+    };
+  }, [clip, gl, mixer, rig, onReady, onError]);
+
+  useFrame(() => {
+    const p = characterPose(progress.get());
+    if (root.current) {
+      root.current.position.y = -2.7 * (1 - p.rise) - p.exit * 0.25;
+      root.current.rotation.y = THREE.MathUtils.lerp(-0.18, 0.015, p.closeup);
+    }
+    if (clip && actionRef.current) {
+      // Reset the action's terminal pause so backward scrolling is deterministic.
+      actionRef.current.enabled = true;
+      actionRef.current.paused = false;
+      mixer.setTime(p.gesture * clip.duration * 0.99999);
+    }
+    const eyePower = Math.max(0, p.closeup * (1 - p.exit));
+    for (const { material, base, intensity } of eyes) {
+      material.emissive.copy(base).lerp(targetEye, eyePower * 0.8);
+      material.emissiveIntensity = intensity + eyePower * 1.7;
+    }
+    camera.position.set(
+      pointer.current.x * 0.12 + p.domain * 0.12,
+      1.05 + p.closeup * 0.39 + pointer.current.y * 0.06,
+      4.65 - p.closeup * 2.22,
+    );
+    gaze.set(-0.06 * p.closeup, 1.0 + p.closeup * 0.56, 0);
+    camera.lookAt(gaze);
   });
-  return <>
-    <primitive object={scene} />
-    <mesh ref={halo} position={[0, 0.8, -0.8]}>
-      <torusGeometry args={[1, 0.006, 8, 128]} />
-      <meshBasicMaterial color="#dadada" transparent opacity={0} depthWrite={false} />
-    </mesh>
-  </>;
+
+  return (
+    <group ref={root}>
+      <group scale={bounds.scale}>
+        <group position={[-bounds.center.x, -bounds.floor, -bounds.center.z]}>
+          <primitive object={rig} dispose={null} />
+        </group>
+      </group>
+    </group>
+  );
 }
 
-export default function GojoScene(props: { onReady: () => void; onComplete: () => void }) {
-  return <Canvas dpr={[1, 1.5]} camera={{ position: [0, 1, 6.6], fov: 38 }} gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}>
-    <ambientLight intensity={1.3} />
-    <directionalLight position={[3, 5, 4]} intensity={3.2} />
-    <directionalLight position={[-3, 2, -2]} intensity={4} />
-    <directionalLight position={[-2, 0, 4]} intensity={0.5} />
-    <Suspense fallback={null}><Character {...props} /></Suspense>
-  </Canvas>;
+export default function GojoScene(props: SceneProps) {
+  return (
+    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 1.05, 4.65], fov: 34, near: 0.1, far: 30 }}
+      gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}>
+      <ambientLight intensity={0.8} />
+      <directionalLight position={[3, 4, 4]} intensity={2.0} color="#f2f4ff" />
+      <directionalLight position={[-3, 2, -3]} intensity={3.2} color="#77aaff" />
+      <directionalLight position={[-3, 1, 2]} intensity={0.4} color="#b3a9db" />
+      <Suspense fallback={null}><Character {...props} /></Suspense>
+    </Canvas>
+  );
 }
