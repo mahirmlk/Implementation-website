@@ -1,0 +1,37 @@
+# Beyond Infinity — cinematic opening
+
+## What is implemented
+
+A native-scroll, sticky cinematic stage (no scroll hijacking), with one spring-smoothed normalized timeline shared by the stage titles, procedural atmospheric field, progress indicator and optional real-time GLB renderer. The stage reverses when the visitor scrolls upward. It moves from near-black arrival through reveal, Six Eyes, domain expansion and a particle-to-neural-network handoff into the existing research homepage. Escape/Skip bypass the intro, Replay restarts it, session storage remembers completion, and reduced-motion visitors bypass it. Mobile uses the lightweight Canvas 2D alternative. Optional sound is a locally synthesized tone, off by default; no licensed voice clips or external audio are loaded.
+
+The former procedural character, rigid-group animation and manga-panel background have been removed from this implementation. The replacement is **not** another primitive character. Until a cleared, animated asset is delivered, the site intentionally shows an abstract Infinity sigil rather than misrepresenting a placeholder as Gojo. The fallback has no character or hand-pose animation.
+
+## Asset acquisition (not completed)
+
+Potential source to inspect: [Satoru Gojo by Godfrey (SteamySenpai)](https://sketchfab.com/3d-models/satoru-gojo-1cf90882c2e64074ab62d766ad77d6c4), listed as rigged, textured and posed, with CC Attribution. This is a candidate, not an approved or downloaded model. Verify actual mesh quality, skeleton, finger controls, license terms and underlying character IP permission before publishing; a fan-art model license does not necessarily grant rights to the underlying character. Do not scrape viewer files, hotlink assets, purchase without approval, or claim rights without evidence.
+
+## Blender / GLB authoring contract
+
+- Use an authored skinned mesh with anime-accurate face, white hair, blue eyes, tailored black high-collar uniform, natural body proportions, welded/deforming clothing and a detailed right hand.
+- Rig with smooth skin weights and individual finger joints; model must face +Z, Y up, with feet on the floor. Export standard glTF 2.0 binary with embedded textures and no external dependencies.
+- Create a single baked clip named `DomainExpansion`. The opening pose is relaxed; the hand begins to lift at clip start and reaches the crossed index/middle-finger seal by the end. Remaining fingers curl naturally; avoid hand/body intersection. Hold the final pose briefly. Include subtle hair, cloth, head and eye motion in the clip where appropriate. Author eye highlights in the material or texture, not as a generic point-light overlay. Confirm the right-hand gesture with visual reference.
+- Export at a target of <= 5 MB, preferably <= 2 MB; 1K/2K textures, sensible polygon count and standard glTF materials. The current loader supports ordinary GLB; compressed Draco/KTX2 files require explicit decoder configuration before enabling. No unverified animation retargeting or bone-name guessing.
+- Save as `public/models/gojo-cinematic.glb`. Record author, source URL, license and permission for public website distribution in this document. Set the credit in `src/components/intro/character-asset.ts` and change enabled to true only after visual review.
+- The renderer verifies that the file has a skinned mesh and the named animation clip; it normalizes height, scrubs the clip using scroll progress and positions the cinematic camera. It falls back on load error, context loss or a 10-second loading timeout. This structural check is not a visual quality check.
+- Review desktop/mobile framing, exact finger pose, clipping, material appearance and backward scrubbing in browser. Mobile currently uses the non-character fallback; for a character fallback, supply an approved optimized poster or scroll-scrubbed frame sequence as a separate enhancement.
+
+## Verification
+
+Run `npm ci`, `npm run lint`, `npm run build`, `npm run test:intro`. Then run `npm run dev` and inspect the opening at desktop and mobile sizes.
+
+Acceptance checks:
+1. On a fresh session, the first view is near-black, with a visible skip control. Mouse wheel, touch, Page Down and Space scroll naturally; stage pins while the timeline advances. Reverse scroll restores previous stages.
+2. At 15%, 35%, 55%, 80% the five stage labels update; progress bar reflects the actual smoothed timeline. At the end, the original home is reachable without a forced timer or scroll lock.
+3. Skip and Escape reach the homepage and move focus there; Replay starts at top. Refresh after completing/skip bypasses the intro for this session; a fresh session shows it again. Hash/deep links bypass; reduced-motion bypasses.
+4. Audio is off on initial load; toggle works only after explicit interaction and closes when intro unmounts. No autoplay.
+5. Simulate a missing or invalid GLB, WebGL disabled, and slow loading: abstract fallback remains navigable; no blocked portfolio.
+6. After adding the final asset: verify full reveal, camera close-up, exact crossed-finger pose, reverse playback, color/lighting, no visible puppet-like joints or deformation artifacts, and stable rendering. Measure performance on real devices before release.
+
+## Scope and pending work
+
+This branch delivers the cinematic framework and removes the previous procedural art. It deliberately does not claim the final character is complete. Asset acquisition, custom Blender rig/clip validation, eye-specific shading, true 3D refraction/bloom/depth-of-field, and a character-based mobile poster remain dependent on a reviewed asset and browser validation. The existing Next.js static-export and Framer Motion stack is retained; there is no new backend or dependency installation. The project already includes R3F/Three/GSAP; GSAP is not needed for this timeline and is left installed to avoid unnecessary dependency/lockfile changes.

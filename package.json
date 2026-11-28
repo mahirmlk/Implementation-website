@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "model:gojo": "node scripts/export-gojo.mjs"
+    "test:intro": "node scripts/test-intro.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
