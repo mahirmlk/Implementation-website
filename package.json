@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test:intro": "node scripts/test-intro.mjs",
     "model:import": "node scripts/import-gojo.mjs",
-    "model:prepare": "node scripts/prepare-gojo.mjs"
+    "model:prepare": "node scripts/prepare-gojo.mjs",
+    "model:preview": "node scripts/preview-gojo.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local character preview (only force-add after distribution rights are verified)
+/public/models/gojo-cinematic.glb
+/public/models/gojo-poster.png
+/public/models/gojo-poster.webp

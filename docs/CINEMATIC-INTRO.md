@@ -1,5 +1,28 @@
 # Beyond Infinity — cinematic opening
 
+## Latest asset handoff (no Blender required)
+
+The user-supplied Sketchfab GLB was inspected and converted directly outside Blender. The prepared file is delivered separately as `gojo-cinematic.glb`. It is 10,027,336 bytes (~9.56 MiB), contains 22 skinned mesh primitives, 66 original joints and 3 embedded PNG textures. A 2.5-second `DomainExpansion` clip animates 19 original joints (right arm, wrist, fingers and head) with a held final pose. Original mesh and blindfold are retained. Unlit material colors were normalized so black base-color swatches with emissive values do not render incorrectly black in glTF viewers. Per-primitive indices and joint indices were losslessly repacked, unused UVs omitted and weights quantized to normalized 16-bit values.
+
+Original metadata: Satoru Gojo by Godfrey (https://sketchfab.com/godfreywilliamsofficial), CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/), https://sketchfab.com/3d-models/satoru-gojo-1cf90882c2e64074ab62d766ad77d6c4. Modifications: animation, material compatibility, asset repacking. The model is not included in this repository because the original page's redistribution terms could not be independently reconciled. The supplied asset's embedded metadata is not a guarantee of all underlying character rights.
+
+### Local preview
+
+Download the prepared animated GLB from the conversation, then run:
+```powershell
+npm ci
+npm run model:preview -- "$HOME\Downloads\gojo-cinematic.glb"
+npm run dev
+```
+
+The command checks the GLB, reads attribution from the embedded metadata, copies the file to `public/models/gojo-cinematic.glb` and enables the renderer in the local character-asset configuration. It needs Node.js only. The GLB is gitignored by default. Do not commit the modified configuration without also making a verified, appropriately licensed asset available to the deployment. For a public release, verify distribution rights, include the creator and license, and record modifications.
+
+A software geometry preview was inspected for the approximate crossed-finger pose. It is not a full texture/shader or browser rendering test. Check hand silhouette, clothing intersections, camera framing, reverse scrub and mobile performance. The original model has a blindfold and no separate visible iris material, so no real Six Eyes iris animation is claimed. The previous Blender conversion script is optional and not needed for this asset.
+
+---
+
+# Beyond Infinity — cinematic opening
+
 ## What is implemented
 
 A native-scroll, sticky cinematic stage (no scroll hijacking), with one spring-smoothed normalized timeline shared by the stage titles, procedural atmospheric field, progress indicator and optional real-time GLB renderer. The stage reverses when the visitor scrolls upward. It moves from near-black arrival through reveal, Six Eyes, domain expansion and a particle-to-neural-network handoff into the existing research homepage. Escape/Skip bypass the intro, Replay restarts it, session storage remembers completion, and reduced-motion visitors bypass it. Mobile uses the lightweight Canvas 2D alternative. Optional sound is a locally synthesized tone, off by default; no licensed voice clips or external audio are loaded.

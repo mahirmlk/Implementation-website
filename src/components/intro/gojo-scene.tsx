@@ -24,6 +24,7 @@ function Character({ progress, pointer, onReady, onError }: SceneProps) {
     copy.traverse(node => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh) return;
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.frustumCulled = false;
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(m => m.clone()) : mesh.material.clone();
     });
     return copy;
@@ -81,7 +82,7 @@ function Character({ progress, pointer, onReady, onError }: SceneProps) {
     const p = characterPose(progress.get());
     if (root.current) {
       root.current.position.y = -2.7 * (1 - p.rise) - p.exit * 0.25;
-      root.current.rotation.y = THREE.MathUtils.lerp(-0.24, 0.06, p.closeup);
+      root.current.rotation.y = THREE.MathUtils.lerp(-0.18, 0.015, p.closeup);
     }
     if (clip && actionRef.current) {
       // Reset the action's terminal pause so backward scrolling is deterministic.
@@ -97,9 +98,9 @@ function Character({ progress, pointer, onReady, onError }: SceneProps) {
     camera.position.set(
       pointer.current.x * 0.12 + p.domain * 0.12,
       1.05 + p.closeup * 0.39 + pointer.current.y * 0.06,
-      4.65 - p.closeup * 1.85,
+      4.65 - p.closeup * 2.22,
     );
-    gaze.set(0, 1.0 + p.closeup * 0.52, 0);
+    gaze.set(-0.06 * p.closeup, 1.0 + p.closeup * 0.56, 0);
     camera.lookAt(gaze);
   });
 
