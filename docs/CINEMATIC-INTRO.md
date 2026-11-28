@@ -49,3 +49,19 @@ The optional local poster is a lightweight mobile/error fallback and does not an
 ## Scope and pending work
 
 This branch delivers the cinematic framework and removes the previous procedural art. It deliberately does not claim the final character is complete. Asset acquisition, custom Blender rig/clip validation, actual eye-material selection, true 3D refraction/bloom/depth-of-field, and the final mobile poster remain dependent on a reviewed asset and browser validation. Shader and poster integration and an asset-import CLI have been added; no model or poster bytes were available. The existing Next.js static-export and Framer Motion stack is retained; there is no new backend or dependency installation. The project already includes R3F/Three/GSAP; GSAP is not needed for this timeline and is left installed to avoid unnecessary dependency/lockfile changes.
+
+## User-supplied original Blender archive
+
+The uploaded `satoru-gojo.zip` contains a Blender 3.6 source, three hair maps, a named `Satoru Gojo Rig`, and individually named right-hand finger bones (confirmed by inspecting the source's binary SDNA records). The saved right hand is lowered and the file contains a mask mesh; no dedicated visible iris material or baked DomainExpansion action was found. This conversion intentionally preserves the original mesh, clothing, face and mask. It authors a first-pass crossed-finger pose on the existing rig, not an artist-validated exact recreation.
+
+The archive does not contain a license document; verify the original download page and distribution rights before using `--rights-confirmed`. Do not use example credits as actual attribution. The Blender runtime is not installed in the current editing environment and its download was blocked, so the following converter has not been executed on the uploaded asset. No GLB or asset bytes have been committed yet.
+
+Install Blender 4.2+ locally and run from the repository root (use the real artist credit and source URL):
+
+```powershell
+$env:BLENDER_BIN = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
+npm run model:prepare -- 'C:\path\to\satoru-gojo.zip' --credit 'ACTUAL ARTIST / LICENSE' --source 'ACTUAL HTTPS SOURCE URL' --rights-confirmed --enable
+npm run dev
+```
+
+The command extracts the source, relinks the supplied hair maps, retains the existing rig, creates the three-key pose animation, exports an embedded GLB, validates the GLB and updates the runtime configuration. If a texture is missing, export fails, or the asset exceeds the import limit, the process fails visibly instead of enabling a broken model. Remove `--enable` to import without displaying. Check textures, material compatibility, mask/face appearance, orientation, animation silhouette and clipping in the browser, then run the build and commit the generated model/config only if redistribution is permitted. The optional poster and real visible eye effect are not included in this archive.
